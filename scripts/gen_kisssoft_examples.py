@@ -244,7 +244,9 @@ def map_m010(v: dict) -> dict:
 
 
 def map_m050(v: dict) -> dict:
-    """Shaft/Bore Ring → RetainingRing（几何全映射；a/d5 无源值用组件缺省）。"""
+    """Shaft/Bore Ring → RetainingRing（KISSsoft M050 口径对账版，2026-10-21）。"""
+    import math
+
     import pyffalo.components  # noqa: F401
     from pyffalo.core.registry import get
 
@@ -253,23 +255,29 @@ def map_m050(v: dict) -> dict:
     inputs = {
         "Type": typ,
         "d1": _f(v, "m050.d1"), "d2": _f(v, "m050.d2"), "d3": _f(v, "m050.d3"),
-        "t": _f(v, "m050.t"), "n": _f(v, "m050.n"), "b": _f(v, "m050.b"),
+        "n": _f(v, "m050.n"), "b": _f(v, "m050.b"),
         "s": _f(v, "m050.s"), "g": _f(v, "m050.g"),
+        "p": _f(v, "m050.p"),
+        "q": _f(v, "m050.q"), "psi": math.degrees(_f(v, "m050.psi")),
         "a": demo["a"], "d5": demo["d5"], "Fa": 0.0,
     }
-    params = {"Sigma_S": _f(v, "m050.mat.Rp"), "E": _f(v, "m050.mat.E"),
-              "ER": _f(v, "m050.matSeeger.E")}
+    params = {"Sigma_R": _f(v, "m050.mat.Rp"), "ER": _f(v, "m050.matSeeger.E")}
     kind = "轴用外挡圈 (Type 1)" if typ == 1 else "孔用内挡圈 (Type 2)"
     return {
         "component": "RetainingRing", "inputs": inputs, "params": params,
-        "notes": [f"isRingForShaft → {kind}；m050.d1/d2/d3/t/n/b/s/g 逐项 → 同名字段"
-                  "（t 为沟槽深、n 为肩部长度）",
-                  f"材料 {v['m050.mat.bez']}：Rp={v['m050.mat.Rp']} → Params.Sigma_S",
-                  "KISSsoft 锚点（文件缓存输出）：应力集中系数 q、许可歪角 psi"],
+        "notes": [f"isRingForShaft → {kind}；m050.d1/d2/d3/n/b/s/g/p 逐项 → 同名字段"
+                  "（t 组件派生 = |d1−d2|/2，n 为肩部长度）",
+                  "sizing 量手输复刻：q=m050.q、psi=m050.psi(rad→° 换算)、"
+                  "h 缺省 g+0.05（官方案 h 恰等于 g+0.05）",
+                  f"材料 {v['m050.mat.bez']}：槽侧 Rp={v['m050.mat.Rp']} → "
+                  "Params.Sigma_R（M050 口径 FNs 用槽侧屈服；Sigma_S 恒 200 取缺省）",
+                  "KISSsoft 锚点（文件值）：q/psi 回显、t/ts 派生复算"],
         "unmapped": [f"a（耳部径向宽）与 d5（装配孔径）——算例无显式值，取组件"
                      f"缺省 a={demo['a']:g}/d5={demo['d5']:g}",
-                     f"m050.l={v['m050.l']}（槽长/毂长）、μ={v['m050.mu']}（摩擦）"],
-        "anchors": [("q", _f(v, "m050.q"), 0.01), ("psi", _f(v, "m050.psi"), 0.01)],
+                     f"m050.l={v['m050.l']}（槽长/毂长，仅有效性守卫不进结果）、"
+                     f"μ={v['m050.mu']}（摩擦，结果链惰性）"],
+        "anchors": [("q", _f(v, "m050.q"), 1e-9), ("psi", _f(v, "m050.psi"), 1e-9),
+                    ("t", _f(v, "m050.t"), 1e-9), ("ts", _f(v, "m050.ts"), 1e-9)],
     }
 
 

@@ -40,10 +40,10 @@
 | W51 | 圆柱滚子轴承（内几何精算） | 3 | 寿命链并入 CylindricalRollerBearing | gen_kisssoft_w50.py | W051 |
 | W70 | 径向滑动轴承（ISO 7902 / DIN 31652·57） | 7 | PlainJournalBearing 已移植 | gen_plain_journal_kisssoft.py | w070_plain_journal |
 | W7C | 推力滑动轴承（ISO 12130 / DIN 31653·54） | 2 | PlainThrustBearing 已移植 | gen_plain_thrust_kisssoft.py | w07c_plain_thrust |
-| Z11 | 圆柱齿轮几何（含 Topping / 实测偏差 / 脚本变体） | 25 | SingleGear、GearPair 已覆盖 | — | — |
-| Z12 | 圆柱齿轮承载（ISO 6336 / DIN 3990 / AGMA / API，含修形变体） | 41 | GearPair 已覆盖 | — | — |
+| Z11 | 圆柱齿轮几何（含 Topping / 实测偏差 / 脚本变体） | 25 | SingleGear 已全量对账（23/25；08 半切顶、20 非对称整案跳过）、GearPair 已覆盖 | gen_single_gear_kisssoft.py | — |
+| Z12 | 圆柱齿轮承载（ISO 6336 / DIN 3990 / AGMA / API，含修形变体） | 41 | GearPair 金样对账进行中（2026-11-30 收 38 案：Tier A 20 / B 10 + 01 的 7 变体；排除 VDI 塑料 / 内齿 / AGMA / API / GOST / 非对称 11 案） | gen_gear_pair_kisssoft.py | — |
 | Z13 | 齿条副 | 3 | 未移植（小众按需） | — | — |
-| Z14 | 行星轮系（含失准变体） | 4 | PlanetaryGear、PlanetaryGearRatio 已覆盖 | — | — |
+| Z14 | 行星轮系（含失准变体） | 4 | PlanetaryGear（直齿 ISO 6336 已对账；03 斜齿 / 02 AGMA 仅存证） | gen_planetary_gear_kisssoft.py（+5 变体） | `tests/golden/planetary_gear/kisssoft_z14.json` |
 | Z15 | 三齿轮轮系（DIN 3990） | 3 | PlanetaryGearRatio 已覆盖 | — | — |
 | Z16 | 四齿轮 / 多功率分流 | 4 | PlanetaryGearRatio 已覆盖 | — | — |
 | Z17 | 交错轴斜齿轮（Niemann） | 8 | 未移植（小众按需） | — | — |
@@ -305,7 +305,7 @@ pyffalo：PlainThrustBearing 已移植；收割器：gen_plain_thrust_kisssoft.p
 
 ### Z11 圆柱齿轮几何（含 Topping / 实测偏差 / 脚本变体） —— 25 案
 
-pyffalo：SingleGear、GearPair 已覆盖；收割器：—；镜像：—
+pyffalo：SingleGear 已全量对账（2026-11-26，task/single-gear-kisssoft；08 半切顶短行程滚齿、20 非对称齿廓两案整案跳过）、GearPair 已覆盖；收割器：gen_single_gear_kisssoft.py（金样 `tests/golden/single_gear/kisssoft_z11.json`，对账 `tests/unit/test_single_gear_kisssoft.py`，机制与已知偏差见 pyffalo docs/KISSSOFT.md「Z11 单圆柱齿轮金样对账专项」）；镜像：—
 
 - `01 Spur.Z11`
 - `01a Spur (Topping Tool).Z11`
@@ -335,7 +335,7 @@ pyffalo：SingleGear、GearPair 已覆盖；收割器：—；镜像：—
 
 ### Z12 圆柱齿轮承载（ISO 6336 / DIN 3990 / AGMA / API，含修形变体） —— 41 案
 
-pyffalo：GearPair 已覆盖；收割器：—；镜像：—
+pyffalo：GearPair 金样对账进行中（2026-11-30，worktree gear-pair-z12-kisssoft）；收割器：gen_gear_pair_kisssoft.py（金样 `tests/golden/gear_pair/kisssoft_z12.json`，38 案：Tier A 20 / B 10 + 01 的 7 变体；Tier B 的 06 / 06a 为 DIN 3990 方法 B，14 烧结钢 SH=0 只可用齿根）；镜像：—
 
 - `01 Spur (ISO 6336).Z12`
 - `01a Spur (Topological Modification).Z12`
@@ -389,7 +389,7 @@ pyffalo：未移植（小众按需）；收割器：—；镜像：—
 
 ### Z14 行星轮系（含失准变体） —— 4 案
 
-pyffalo：PlanetaryGear、PlanetaryGearRatio 已覆盖；收割器：—；镜像：—
+pyffalo：PlanetaryGear（2026-12-03 金样对账：01 门禁 + 01a 严格集 + 01 的 5 个文件变体 `::sun_hob / ::sun_hob_topping / ::planet_shaper / ::ring_rack / ::iso1995`；02 AGMA、03 斜齿仅存证）、PlanetaryGearRatio；收割器：gen_planetary_gear_kisssoft.py；镜像：`tests/golden/planetary_gear/kisssoft_z14.json`
 
 - `01 Spur Planetary (ISO 6336).Z14`
 - `01a Spur Planetary (Misalignment).Z14`

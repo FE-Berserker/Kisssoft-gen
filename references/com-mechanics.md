@@ -100,3 +100,31 @@
   - `m01w.tolOut` / `m01n.tolOut` 在模板集内但内核不回吐（毂外径公差带单层无环时不参与计算）。毂外径 `da` 单层算例从 `m01n.da` 读。
 - **M010 内核不反算环链**：help 所述「由软件按顺序过盈链计算」是 GUI Definition 工作流（算完写回缓存），文件/COM 路径的外压是直给输入——环层几何/公差/粗糙度改写后对 p0 零影响。直给模式下界面 ≥2 无压力输入，pyffalo 的 `MultiInterferenceFit` 因此把外层环 `Delta` 与 `Ring_S` 显式置 `None`（不产无载假值），与 KISSsoft 报告同样不报环应力——**共同盲区，不是差异**。联立模式（pyffalo 独有，按环层公差带反算）无 KISSsoft 金样可对，只能靠「单层退化逐位 + 耦合解回喂直给模式复现自身」双重自洽校验。
 - **M010 专用变量族**：多层件在 `m01allg.fitsCount` 记环层数，`m01n.tolDa_max/min` 记毂外径公差带；直给档的 `m01r.p[0..2]` 与单层件同键同义，可交叉复核两套金样。
+
+## 跨齿数 KM.k（Z011 单圆柱齿轮，2026-11-27）
+
+- **`ZR[0].KM.k` 是「保存的输入」而非纯结果**：官方算例文件都存了一个有效值（01..24；20 存 0），只要它是有效值 KISSsoft 就**沿用**（人工 / 历史指定，微调 x 也不重选）——所以拿官方文件直接算，`KM.k` / `KM.Wk*` 不能当「自动规则」的证据。`ZR[0].KM.k=0`（或 99）才触发**自动选 k**（实测 08/08a：存 11 → 自动 13；其余 23 案两值相同）。早先「改 KM.k 无效」是把值改成另一个有效值的误判。
+- **自动规则（帮助文档无成文说明，由 COM 扫描反推，316 点全部吻合）**：量爪接触点取在变位当量节圆 `mn·(ze+2x)` 上——取滚角 `u(k) = (k−0.5)·π/ze + invαn + 2·x·tanαn/ze` 最接近 `u_m = √(((ze+2x)/(ze·cosαn))²−1)` 的 k，平局取小，下限 2；`ze` = DIN 3960 当量齿数 `z/(cosβ·cos²βb)`（外齿轮），内齿轮取 `|z|`（内齿轮的 z、x 在 KISSsoft 里带负号，公式里用正值）。变位节圆落在基圆以内时（负变位小齿数）结果恒为 2。
+- **扫描做法**：以 01 Spur 为基准做文件变体（`ZS.Geo.mn` / `alfn` / `beta` / `ZR[0].z` / `x` 逐键替换 + `ZR[0].KM.k=0`），每点一个 COM 会话（≈10 s），`GetVar("ZR[0].KM.k.nul")` 取结果（内齿轮回负值）；直齿 200 点 + 斜齿 100 点 + 内齿轮 15 点固化在 pyffalo `tests/golden/single_gear/kisssoft_z11_k_rule.json`。
+- **`KM.dMWk` 不是公称接触圆**：是**齿厚均值态**的接触圆伪直径——直齿 `db·√(1+u_M²)`、`u_M = u_c − |Asn_mean|/z`（`ΔW = Asn·cosαn`）；斜齿按法向公法线换算，与端面公式差一个 cosβb 因子。只当报告口径看，别拿它反推 k。
+- `KM.Wk.nul` 是教科书法向公法线 `mn·cosαn·[(k−0.5)π + z·invαt] + 2·x·mn·sinαn`（内齿轮取正 z、x，结果带负号）；08 案的 KM 族与 08a 完全相同（按文件的 αn=20° 算，与实际 16° 齿廓不符），不要拿 08 对账 Wk。
+
+## 齿形导出（Z011 单圆柱齿轮，2026-11-27）
+
+- **导出走 COM `CallFunc`，且必须先算齿形**：`LoadFile → CalculateRetVal → CallFunc("CalculateToothForm") → CallFunc("ExportToothForm")`。跳过 `CalculateToothForm` 直接导出 = 生成 0 字节文件后 COM 服务崩溃（`com_error -2147417851 服务器出现意外情况`）。两个 CallFunc 都返回 None、瞬时返回。
+- **导出设置存档在案例文件的 `ZS.ExportTF.*`**（`folder`/`file`/`decimals`/`nbOfPoints`/`reducePoints`/`removeDuplicates`/`format`/`delimiter`/`sections`/`option`/`sliceSelection`/`slicePos`/`step`/`gear`/`isTool`/`exportGAMAformat`），走文件变体改写（SetVar 不刷新，同全 skill 惯例）。`folder` **必须是绝对路径**（相对路径时调用正常返回但文件不落盘）；KISSsoft 自动给 `file` 加 `.txt`。`decimals=10` 给 10 位小数坐标。
+- **公差位开关是 `ZF.snTol` / `ZF.dTol`（互相独立）**：`1` = 中值 m、`2` = E 态（齿厚上偏差/最大材料）、`3` = 公称；`0` 崩、`4` 同 `1`；「i」态取不到。齿根圆公差位随**齿厚态**走（`snTol=3, dTol=1` 时齿根在公称 df、齿顶在 da.m）。`sections`：`0`/`3` = 端面截面（与 pyffalo 可比）、`1` = 法向截面（极径角不可比）、`2` 崩。`option=2` = 半个齿；两阶段案例（滚齿+磨齿）默认导出的是**预加工（含磨量）齿形**，不是成品——对账时先用量圆齿厚反推有效变位核对。
+- **导出是随机崩的（KISSsoft 内部问题，本侧无解）**：同输入成功率约 25%~50%，崩在 `ExportToothForm` 写文件时（WER：KISSsoftCOM.exe 0xc0000005 in VCRUNTIME140.dll）。已排除：会话复用、路径、时序/消息泵/抖动等待、资源、杀软、用户配置；`SetDebugFile` 日志里成功/失败两次运行逐行同构、无错误行。每次崩都留一个不退出的 KISSsoftCOM.exe（需 taskkill，只杀这个无头 COM 进程、绝不动用户的 KISSsoft.exe）。**对策 = 每次尝试新起一个 COM 服务并重试**（`kisssoft_toothform_export.py` 的 `attempts=12`，实测 5~7 次内成功），失败成本 ≈30 s/次。早先以为的「必崩组合」（sections=2、公差位 0、某案例某态）多数就是这次随机崩——别把它们当确定性结论。
+- **导出文件格式**：第 1 行标题（中文变 `?` 字节，按 latin-1 读）、第 2 行 `X [mm],Y [mm]`、其后 `x,y`；一个完整齿的逆时针轮廓，从左侧齿槽中线起、经左齿面/齿顶/右齿面到右侧齿槽中线；**齿中线 = +y 轴、原点 = 齿轮中心**；相邻重复点 = 段接缝（8 段：根弧/过渡/渐开线/顶弧×2/镜像渐开线/镜像过渡/根弧，两阶段案例多出倒棱段）。
+- **用法**：`python scripts/kisssoft_toothform_export.py harvest`（金样 `tests/golden/single_gear/kisssoft_z11_toothform.json`：01/16 两案过渡曲线点列）或 `python scripts/kisssoft_toothform_export.py export <算例前缀> [ZF.snTol=3 ZF.dTol=1 …] --out <绝对目录>`。
+- 报告侧配套：调过 `CalculateToothForm` 之后再用 `ReportWithParameters(Z011Le0.RPT, out.rtf, 0, 0)` 出报告，§7.1「齿形/螺旋线修形」才有内容（未算齿形时是「数据不存在」）——修形量可用来解释导出齿形相对纯渐开线的偏差（如 15 案 Caa=21 µm 齿顶修缘、Caf=10 µm 鼓形）。
+
+## YF 公差态（Z012 圆柱齿轮副，2026-11-30）
+
+- **`RechSt.CalcYFWithToleff`（YF 齿根应力计算所用变位公差位：0 名义 / 1 中值 / 2 最大 / 3 最小）只是 GUI 报告开关，COM 路径下不可切换**：`GetVar` 回 3（只在 GetVar 里存在，任何官方 `.Z12` 存档都没有这个键）；`SetVar("RechSt.CalcYFWithToleff","2"/"0")` 在算前能回显，`CalculateRetVal()` 一跑就被内核重置为 3，`ZR[i].x_YF`（= `ZR[i].x.i`）/ `YF` / `SF` 全不变；文件变体插入该键被忽略；存档里的 `ZR[0].x_YF=…` 也被忽略；`SaveFile` 存出的文件同样不含此键。` RechSt.CalcWithMidTol`（全部 41 案都是 0）是相邻开关但不是它。
+- 结论：COM 金样的 YF / YS / ρF / sFn / hFe / σF / SF **全部是最小公差位（xE.i）的值**；KISSsoft 报告「Calculated with generating profile shift coefficient xE.i」即此。Nominal / Mean / Max 态在 COM 侧无参照，别为它们造金样。
+
+## 齿条基本齿廓 DBID（Z012，2026-11-30）
+
+- **刀具参数走文件变体只有「自定义」块才生效**：`ZR[i].Tool.Hob.*`、`ZR[i].Tool.PinionCutter.*` 在 01 里就是 `DBID=19999`（自定义），改 haP0 / hfP0 / rhoaP0 / rhofP0 / hprP0 / alf_prP0 / topping 都生效；但 `ZR[i].Tool.RefProfile.*`（齿条基本齿廓）官方案存的是 ISO 53 齿廓 A 的 `DBID=10010`，内核按 DBID 重新读库，文件里的 haP / hfP / rhofP 改动**静默忽略**（GetVar 回库值 0.38，结果与原案逐位相同；只改 `input=1` 也不够）。要改齿条齿廓必须同时写 `ZR[i].Tool.RefProfile.DBID=19999`（内核随后把它改标为 10400「Special profile」，与算例 09/09a 同一 id）。
+- `rhoaP`（齿条齿根半径 → 生成齿顶圆角）对任何齿条齿廓都回吐 0，不参与方法 B 的齿根计算，不要去改它。KISSsoft 命名按**被加工齿轮的部位**：`rhofP` / `rhofP0` 生成齿根过渡曲线（齿廓 A = 0.38），`rhoaP` / `rhoaP0` 生成齿顶圆角。
